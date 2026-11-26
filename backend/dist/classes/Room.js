@@ -161,6 +161,8 @@ class Room {
         });
     }
     handleJoinRoom(ws) {
+        if (this.roomState == 'closed')
+            this.roomState = 'active';
         this.addPlayer(ws);
         this.sendMessage(ws, {
             type: "setCurrentState",
@@ -196,6 +198,7 @@ class Room {
         });
     }
     handleMessage(ws, message) {
+        console.log(message);
         if (this.roomState == "waitingForInitEvents" &&
             message.type == "setCurrentState" &&
             ws == this.owner) {
@@ -211,11 +214,20 @@ class Room {
             return;
         }
         //
-        if (this.roomState != "active") {
+        if (this.roomState == "waitingForInitEvents") {
             this.sendMessage(ws, {
                 type: "serverError",
                 payload: {
-                    message: "roomNotActive",
+                    message: "roomWaitingForInitEvents",
+                },
+            });
+            return;
+        }
+        if (this.roomState == 'closed' && message.type != 'joinRoom') {
+            this.sendMessage(ws, {
+                type: "serverError",
+                payload: {
+                    message: "roomClosed",
                 },
             });
             return;

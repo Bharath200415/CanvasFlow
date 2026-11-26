@@ -31,7 +31,7 @@ WebSocket backend for [CanvasFlow](https://github.com/bharath200415/CanvasFlow) 
 ### Install and run
 
 ```bash
-git clone https://github.com/VishwajeetSinghParihar750/CanvasFlow.git
+git clone https://github.com/bharath200415/CanvasFlow.git
 cd CanvasFlow/backend
 npm install
 npm run dev

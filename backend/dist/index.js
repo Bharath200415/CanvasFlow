@@ -6,7 +6,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const ws_1 = require("ws");
 const zodSchemas_1 = require("./types/zodSchemas");
 const Room_1 = __importDefault(require("./classes/Room"));
-const wss = new ws_1.WebSocketServer({ port: +process.env.PORT });
+const wss = new ws_1.WebSocketServer({
+    port: process.env.PORT ? +process.env.PORT : 3001,
+});
 const rooms = {};
 const handleRoomClosed = (roomId) => {
     setTimeout(() => {
@@ -51,6 +53,7 @@ wss.on("connection", (ws, req) => {
         if (!isBinary) {
             let jsonParsedData = JSON.parse(networkData.toString());
             // console.log("received ", networkData.toString());
+            console.log("connexted");
             try {
                 let data = zodSchemas_1.webSocketMessageSchema.parse(jsonParsedData);
                 handleIncomingMessage(ws, data);

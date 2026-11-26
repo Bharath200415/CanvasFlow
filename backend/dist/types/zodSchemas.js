@@ -14,6 +14,7 @@ const shapeType = zod_1.default.enum([
     "pen",
     "text",
     "circle",
+    "image",
 ]);
 const fillStyle = zod_1.default.enum(["line", "crosslines", "fill"]);
 const strokeStyle = zod_1.default.enum(["line", "dotted", "smalldotted"]);
@@ -106,6 +107,7 @@ const addShapePayload = zod_1.default.object({
         points: zod_1.default.array(zod_1.default.unknown()).optional(),
         text: zod_1.default.string().optional(),
         curState: TextShapeState.optional(),
+        src: zod_1.default.string().optional(),
     }),
 });
 const shapeUpdateEventId = zod_1.default.string();

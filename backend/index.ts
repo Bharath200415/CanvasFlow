@@ -6,6 +6,7 @@ import type { RoomId } from "./classes/Room";
 
 const wss = new WebSocketServer({
   port: process.env.PORT ? +process.env.PORT : 3001,
+  
 });
 
 const rooms: Record<RoomId, Room> = {};
@@ -65,6 +66,7 @@ wss.on("connection", (ws, req) => {
       let jsonParsedData = JSON.parse(networkData.toString());
 
       // console.log("received ", networkData.toString());
+      console.log("connexted");
 
       try {
         let data = webSocketMessageSchema.parse(jsonParsedData);
@@ -84,10 +86,7 @@ wss.on("connection", (ws, req) => {
         );
       }
 
-      // wrong format
-    } else {
-      // wrong format
-    }
+    } 
   });
 
   //close is handled by room itself who owns it , if no room we dont give af anyways
