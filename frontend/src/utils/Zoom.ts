@@ -17,11 +17,14 @@ export function zoomAt(screenX: number, screenY: number, newZoom: number) {
 }
 
 export function zoomFromWheel(e: WheelEvent) {
+  if (e.deltaY == 0) return;
+
   // firefox reports wheel deltas in lines, others in pixels
   const pixelDelta = e.deltaMode == WheelEvent.DOM_DELTA_LINE ? e.deltaY * 33 : e.deltaY;
-  // clamp so a single mouse wheel notch is ~20%, trackpad pinches send small deltas and stay smooth
-  const clampedDelta = Math.max(-100, Math.min(100, pixelDelta));
+  const clampedAbs = Math.min(100, Math.abs(pixelDelta));
+  // boost small trackpad pinch deltas while keeping single mouse wheel notches capped (~17%)
+  const zoomDelta = Math.sign(pixelDelta) * Math.min(0.16, Math.pow(clampedAbs, 0.35) * 0.06);
 
   const { zoom } = useGrabToolPosition.getState();
-  zoomAt(e.clientX, e.clientY, zoom * Math.exp(-clampedDelta * 0.002));
+  zoomAt(e.clientX, e.clientY, zoom * Math.exp(-zoomDelta));
 }
