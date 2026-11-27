@@ -11,7 +11,7 @@ import {
   readImageFile,
   type pastedImage,
 } from "../../utils/ImagePaste";
-import { zoomFromWheel } from "../../utils/Zoom";
+import { panFromWheel, zoomFromWheel } from "../../utils/Zoom";
 
 // text boxes keep their native paste / undo
 function isTypingTarget(target: EventTarget | null) {
@@ -75,11 +75,15 @@ export default class CanvasManager {
   }
 
   // ctrl + wheel (and trackpad pinch, which browsers report as ctrl + wheel)
-  // zooms the canvas instead of the whole page
+  // zooms the canvas instead of the whole page; plain wheel pans the canvas
   private handleWheel = (e: WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    if (e.target instanceof Element && e.target.closest("dialog")) return;
     e.preventDefault();
-    zoomFromWheel(e);
+    if (e.ctrlKey || e.metaKey) {
+      zoomFromWheel(e);
+    } else {
+      panFromWheel(e);
+    }
   };
 
   private handlePaste = (e: ClipboardEvent) => {
