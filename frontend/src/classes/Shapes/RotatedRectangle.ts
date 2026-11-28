@@ -17,6 +17,11 @@ import {
   getStrokeColorString,
 } from "../../utils/Theme";
 import type { shapeUpdateEvent } from "../../types/shapeUpdateEvents";
+import {
+  applyRotationToCtx,
+  getRotatedAABB,
+  isPointInRotatedRect,
+} from "../../utils/Rotation";
 
 export class RotatedRecangle implements Shape {
   readonly shapeId: shapeId;
@@ -34,6 +39,15 @@ export class RotatedRecangle implements Shape {
   private _startY: number;
   private _endX: number;
   private _endY: number;
+  private _angle: number = 0;
+
+  get angle() {
+    return this._angle;
+  }
+
+  setAngle(angle: number) {
+    this._angle = angle;
+  }
 
   get backgroundColor() {
     return this._backgroundColor;
@@ -136,6 +150,7 @@ export class RotatedRecangle implements Shape {
     rect.setStrokeColor(this._strokeColor);
     rect.setStrokeWidth(this._strokeWidth);
     rect.setStrokeStyle(this._strokeStyle);
+    rect.setAngle(this._angle);
     return rect;
   }
 
@@ -186,6 +201,7 @@ export class RotatedRecangle implements Shape {
 
     ctx.save();
     ctx.transform(1, 0, 0, 1, offsetX, offsetY);
+    applyRotationToCtx(ctx, [x1, y1, x2, y2], this._angle);
 
     ctx.globalAlpha = this._opacity / 100;
 
@@ -326,12 +342,14 @@ export class RotatedRecangle implements Shape {
   }
 
   containsPoint(x: number, y: number) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && y >= sy && y <= ey;
+    return isPointInRotatedRect(x, y, this.getEnclosingRectangle(), this._angle);
   }
 
   liesInside(point1: Point, point2: Point) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
+    let [sx, sy, ex, ey] = getRotatedAABB(
+      this.getEnclosingRectangle(),
+      this._angle,
+    );
     let minx = Math.min(point1.x, point2.x);
     let miny = Math.min(point1.y, point2.y);
     let maxx = Math.max(point1.x, point2.x);
@@ -348,6 +366,7 @@ export class RotatedRecangle implements Shape {
     edgeRadius: this.setEdgeRadius.bind(this),
     opacity: this.setOpacity.bind(this),
     fillStyle: this.setFillStyle.bind(this),
+    angle: this.setAngle.bind(this),
   };
   applyUpdateEvent(shapeUpdateEvent: shapeUpdateEvent) {
     //
@@ -406,6 +425,7 @@ export class RotatedRecangle implements Shape {
       fillStyle: this.fillStyle,
 
       opacity: this.opacity,
+      angle: this._angle,
     };
   }
   static deserialize(serializedShape: any): Shape {
@@ -425,6 +445,7 @@ export class RotatedRecangle implements Shape {
       fillStyle,
 
       opacity,
+      angle,
     } = (serializedShape);
 
     let newShape = new RotatedRecangle(startX, startY, endX, endY, shapeId);
@@ -435,6 +456,7 @@ export class RotatedRecangle implements Shape {
     newShape._opacity = opacity;
     newShape._backgroundColor = backgroundColor;
     newShape._fillStyle = fillStyle;
+    newShape._angle = angle ?? 0;
 
     return newShape;
   }

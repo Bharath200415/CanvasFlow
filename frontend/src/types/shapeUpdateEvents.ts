@@ -45,6 +45,7 @@ type updatePropertySchema = {
   text?: string;
   curState?: TextShapeState;
   drawSelectionArea?: boolean;
+  angle?: number;
 };
 
 type addShapeSchema = {

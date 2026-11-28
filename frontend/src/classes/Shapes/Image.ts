@@ -4,6 +4,11 @@ import { Shape } from "./Shape";
 import { useGrabToolPosition, type opacity } from "../../store/Tools.store";
 import type { Point } from "./Point";
 import type { shapeUpdateEvent } from "../../types/shapeUpdateEvents";
+import {
+  applyRotationToCtx,
+  getRotatedAABB,
+  isPointInRotatedRect,
+} from "../../utils/Rotation";
 
 export class ImageShape implements Shape {
   readonly shapeId: shapeId;
@@ -17,6 +22,15 @@ export class ImageShape implements Shape {
   private _startY: number;
   private _endX: number;
   private _endY: number;
+  private _angle: number = 0;
+
+  get angle() {
+    return this._angle;
+  }
+
+  setAngle(angle: number) {
+    this._angle = angle;
+  }
 
   get src() {
     return this._src;
@@ -41,6 +55,7 @@ export class ImageShape implements Shape {
       this._imageElement,
     );
     image.setOpacity(this._opacity);
+    image.setAngle(this._angle);
     return image;
   }
 
@@ -78,6 +93,7 @@ export class ImageShape implements Shape {
 
     ctx.save();
     ctx.transform(1, 0, 0, 1, offsetX, offsetY);
+    applyRotationToCtx(ctx, [x1, y1, x2, y2], this._angle);
     ctx.globalAlpha = this._opacity / 100.0;
     ctx.drawImage(this._imageElement, x1, y1, x2 - x1, y2 - y1);
     ctx.restore();
@@ -106,12 +122,14 @@ export class ImageShape implements Shape {
   }
 
   containsPoint(x: number, y: number) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && y >= sy && y <= ey;
+    return isPointInRotatedRect(x, y, this.getEnclosingRectangle(), this._angle);
   }
 
   liesInside(point1: Point, point2: Point) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
+    let [sx, sy, ex, ey] = getRotatedAABB(
+      this.getEnclosingRectangle(),
+      this._angle,
+    );
     let minx = Math.min(point1.x, point2.x);
     let miny = Math.min(point1.y, point2.y);
     let maxx = Math.max(point1.x, point2.x);
@@ -122,6 +140,7 @@ export class ImageShape implements Shape {
 
   propertySetters = {
     opacity: this.setOpacity.bind(this),
+    angle: this.setAngle.bind(this),
   };
 
   applyUpdateEvent(shapeUpdateEvent: shapeUpdateEvent) {
@@ -175,14 +194,16 @@ export class ImageShape implements Shape {
       endY: this._endY,
 
       opacity: this._opacity,
+      angle: this._angle,
     };
   }
   static deserialize(serializedShape: any): Shape {
-    const { shapeId, src, startX, startY, endX, endY, opacity } =
+    const { shapeId, src, startX, startY, endX, endY, opacity, angle } =
       serializedShape;
 
     let newShape = new ImageShape(src, startX, startY, endX, endY, shapeId);
     newShape._opacity = opacity ?? 100;
+    newShape._angle = angle ?? 0;
 
     return newShape;
   }

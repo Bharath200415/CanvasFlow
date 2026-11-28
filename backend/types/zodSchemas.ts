@@ -89,6 +89,7 @@ const updatePropertyPayload = z.object({
   points: z.array(z.unknown()).optional(),
   text: z.string().optional(),
   curState: TextShapeState.optional(),
+  angle: z.number().optional(),
 });
 
 const shapeId = z.string();
@@ -122,6 +123,7 @@ const addShapePayload = z.object({
     text: z.string().optional(),
     curState: TextShapeState.optional(),
     src: z.string().optional(),
+    angle: z.number().optional(),
   }),
 });
 

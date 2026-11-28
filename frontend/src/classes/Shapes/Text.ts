@@ -11,6 +11,11 @@ import {
 import type { Point } from "./Point";
 import { getStrokeColorString } from "../../utils/Theme";
 import type { shapeUpdateEvent } from "../../types/shapeUpdateEvents";
+import {
+  applyRotationToCtx,
+  getRotatedAABB,
+  isPointInRotatedRect,
+} from "../../utils/Rotation";
 
 export type TextShapeState = "render" | "edit";
 
@@ -29,6 +34,15 @@ export class Text implements Shape {
   private _shouldUpdateRectangleBasedOnText = false;
 
   private _enclosingRectangle: [Point, Point];
+  private _angle: number = 0;
+
+  get angle() {
+    return this._angle;
+  }
+
+  setAngle(angle: number) {
+    this._angle = angle;
+  }
 
   get strokeColor() {
     return this._strokeColor;
@@ -105,6 +119,7 @@ export class Text implements Shape {
     text.setOpacity(this._opacity);
     text.setFontFamily(this._fontFamily);
     text.setFontSize(this._fontSize);
+    text.setAngle(this._angle);
     return text;
   }
 
@@ -206,6 +221,8 @@ export class Text implements Shape {
     if (this._shouldUpdateRectangleBasedOnText)
       this.updateRectangleFromText(ctx);
 
+    applyRotationToCtx(ctx, this.getEnclosingRectangle(), this._angle);
+
     {
       ctx.globalAlpha = this._opacity / 100;
 
@@ -284,12 +301,14 @@ export class Text implements Shape {
   }
 
   containsPoint(x: number, y: number) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && y >= sy && y <= ey;
+    return isPointInRotatedRect(x, y, this.getEnclosingRectangle(), this._angle);
   }
 
   liesInside(point1: Point, point2: Point) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
+    let [sx, sy, ex, ey] = getRotatedAABB(
+      this.getEnclosingRectangle(),
+      this._angle,
+    );
     let minx = Math.min(point1.x, point2.x);
     let miny = Math.min(point1.y, point2.y);
     let maxx = Math.max(point1.x, point2.x);
@@ -305,6 +324,7 @@ export class Text implements Shape {
     fontSize: this.setFontSize.bind(this),
     text: this.setText.bind(this),
     curState: this.setCurState.bind(this),
+    angle: this.setAngle.bind(this),
   };
 
   applyUpdateEvent(shapeUpdateEvent: shapeUpdateEvent) {
@@ -364,6 +384,7 @@ export class Text implements Shape {
       opacity: this.opacity,
       fontFamily: this.fontFamily,
       fontSize: this.fontSize,
+      angle: this._angle,
     };
   }
 
@@ -380,6 +401,7 @@ export class Text implements Shape {
       opacity,
       fontFamily,
       fontSize,
+      angle,
     } = serializedShape;
 
     let newShape = new Text(curState, text, enclosingRectangle, shapeId);
@@ -389,6 +411,7 @@ export class Text implements Shape {
     newShape._opacity = opacity;
     newShape._fontFamily = fontFamily;
     newShape._fontSize = fontSize;
+    newShape._angle = angle ?? 0;
 
     // console.log("made shape", newShape);
 

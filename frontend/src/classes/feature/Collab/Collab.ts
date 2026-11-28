@@ -113,7 +113,7 @@ export default class Collab {
       for (let i = len - 1; i >= 0; i--) {
         if (this.addShapeEvents[i]._id == prevEventId) break;
 
-        let curshapeEvents = this.perShapeEvents[this.addShapeEvents[i]._id];
+        let curshapeEvents = this.perShapeEvents[this.addShapeEvents[i].shapeId];
         while (curshapeEvents.length > 0) {
           let lastEvent = curshapeEvents.pop();
           let inverseEvent =

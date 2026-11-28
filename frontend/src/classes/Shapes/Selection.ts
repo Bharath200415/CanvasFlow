@@ -4,10 +4,18 @@ import { isSamePoint } from "./Point";
 import type { Point } from "./Point";
 import type { shapeUpdateEvent } from "../../types/shapeUpdateEvents";
 import { useGrabToolPosition } from "../../store/Tools.store";
+import {
+  applyRotationToCtx,
+  getRotatedAABB,
+  unrotatePoint,
+} from "../../utils/Rotation";
 
 export class Selection implements Shape {
   readonly shapeType: ShapeType = "selection";
   readonly shapeId: shapeId;
+  angle: number = 0;
+
+  setAngle(_angle: number) {}
 
   private _selectionArea: [Point, Point];
   private _selectedShapes: Shape[] = [];
@@ -16,6 +24,15 @@ export class Selection implements Shape {
   // screen pixels, divided by zoom so selection chrome stays the same size at any zoom
   private get _enclosingRectanglePadding() {
     return 5 / useGrabToolPosition.getState().zoom;
+  }
+  private get _rotationHandleOffset() {
+    return 20 / useGrabToolPosition.getState().zoom;
+  }
+  private get _rotationHandleRadius() {
+    return 4.5 / useGrabToolPosition.getState().zoom;
+  }
+  private get _rotationHandleHitRadius() {
+    return 8 / useGrabToolPosition.getState().zoom;
   }
   private _shapeResizeThreshold = 5;
 
@@ -77,6 +94,8 @@ export class Selection implements Shape {
     sy: number,
     ex: number,
     ey: number,
+    brandColor: string,
+    bgColor: string,
   ) {
     const zoom = useGrabToolPosition.getState().zoom;
     let toinside = 4 / zoom;
@@ -101,6 +120,45 @@ export class Selection implements Shape {
     ctx.roundRect(sq4x, sq4y, length, length, 2 / zoom);
 
     ctx.fill();
+
+    // top-centered rotation dot handle
+    const rotX = (sx + ex) / 2;
+    const rotY = sy - this._rotationHandleOffset;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(rotX, rotY, this._rotationHandleRadius, 0, Math.PI * 2);
+    if (bgColor) {
+      ctx.fillStyle = bgColor;
+      ctx.fill();
+    }
+    ctx.strokeStyle = brandColor;
+    ctx.lineWidth = 1.5 / zoom;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  #getSelectionAngle(): number {
+    return this._selectedShapes.length === 1
+      ? this._selectedShapes[0].angle
+      : 0;
+  }
+
+  #toSelectionSpace(x: number, y: number): Point {
+    if (
+      this._selectedShapes.length === 1 &&
+      this._selectedShapes[0].angle !== 0
+    ) {
+      const [sx, sy, ex, ey] = this.getEnclosingRectangle();
+      return unrotatePoint(
+        x,
+        y,
+        (sx + ex) / 2,
+        (sy + ey) / 2,
+        this._selectedShapes[0].angle,
+      );
+    }
+    return { x, y };
   }
 
   draw(ctx: CanvasRenderingContext2D) {
@@ -111,9 +169,9 @@ export class Selection implements Shape {
     let [sx, sy, ex, ey] = this.getEnclosingRectangle();
 
     {
-      let brandColor = getComputedStyle(document.documentElement)
-        .getPropertyValue("--color-brand")
-        .trim();
+      const rootStyle = getComputedStyle(document.documentElement);
+      let brandColor = rootStyle.getPropertyValue("--color-brand").trim();
+      let bgColor = rootStyle.getPropertyValue("--color-bg").trim();
       ctx.strokeStyle = brandColor;
       ctx.fillStyle = brandColor;
 
@@ -139,11 +197,14 @@ export class Selection implements Shape {
         ctx.restore();
       }
 
-      {
+      if (this._selectedShapes.length > 0) {
         {
           ctx.save();
 
-          if (this._selectedShapes.length > 1) ctx.setLineDash([2 / zoom, 4 / zoom]);
+          applyRotationToCtx(ctx, [sx, sy, ex, ey], this.#getSelectionAngle());
+
+          if (this._selectedShapes.length > 1)
+            ctx.setLineDash([2 / zoom, 4 / zoom]);
 
           sx -= this._enclosingRectanglePadding;
           sy -= this._enclosingRectanglePadding;
@@ -160,23 +221,30 @@ export class Selection implements Shape {
             sy,
             ex,
             ey,
+            brandColor,
+            bgColor,
           );
 
           ctx.restore();
         }
 
-        this._selectedShapes.forEach((shape) => {
-          let [sx, sy, ex, ey] = shape.getEnclosingRectangle();
+        if (this._selectedShapes.length > 1) {
+          this._selectedShapes.forEach((shape) => {
+            let [sx, sy, ex, ey] = shape.getEnclosingRectangle();
+            ctx.save();
+            applyRotationToCtx(ctx, [sx, sy, ex, ey], shape.angle);
 
-          sx -= this._enclosingRectanglePadding;
-          sy -= this._enclosingRectanglePadding;
-          ex += this._enclosingRectanglePadding;
-          ey += this._enclosingRectanglePadding;
+            sx -= this._enclosingRectanglePadding;
+            sy -= this._enclosingRectanglePadding;
+            ex += this._enclosingRectanglePadding;
+            ey += this._enclosingRectanglePadding;
 
-          ctx.beginPath();
-          ctx.rect(sx, sy, ex - sx, ey - sy);
-          ctx.stroke();
-        });
+            ctx.beginPath();
+            ctx.rect(sx, sy, ex - sx, ey - sy);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
       }
     }
 
@@ -184,13 +252,20 @@ export class Selection implements Shape {
   }
 
   getEnclosingRectangle(): [number, number, number, number] {
+    if (this._selectedShapes.length === 1) {
+      return this._selectedShapes[0].getEnclosingRectangle();
+    }
+
     let x1 = 1e18;
     let x2 = -1e18;
     let y1 = 1e18;
     let y2 = -1e18;
 
     for (let shape of this._selectedShapes) {
-      let [sx, sy, ex, ey] = shape.getEnclosingRectangle();
+      let [sx, sy, ex, ey] = getRotatedAABB(
+        shape.getEnclosingRectangle(),
+        shape.angle,
+      );
       x1 = Math.min(x1, sx);
       x2 = Math.max(x2, ex);
       y1 = Math.min(y1, sy);
@@ -201,8 +276,20 @@ export class Selection implements Shape {
   }
 
   containsPoint(x: number, y: number) {
+    if (this._selectedShapes.length === 0) return false;
+    const p = this.#toSelectionSpace(x, y);
     let [sx, sy, ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && y >= sy && y <= ey;
+    return p.x >= sx && p.x <= ex && p.y >= sy && p.y <= ey;
+  }
+
+  isRotationHandle(x: number, y: number): boolean {
+    if (this._selectedShapes.length === 0) return false;
+    const p = this.#toSelectionSpace(x, y);
+    const [sx, sy, ex] = this.getEnclosingRectangle();
+    const rotX = (sx + ex) / 2;
+    const rotY =
+      sy - this._enclosingRectanglePadding - this._rotationHandleOffset;
+    return Math.hypot(p.x - rotX, p.y - rotY) <= this._rotationHandleHitRadius;
   }
 
   isControlPoint(): boolean {
@@ -210,67 +297,75 @@ export class Selection implements Shape {
   }
 
   isTopLeftCorner(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [sx, sy] = this.getEnclosingRectangle();
     sx -= this._enclosingRectanglePadding;
     sy -= this._enclosingRectanglePadding;
 
     let curPoint: Point = { x: sx, y: sy };
-    let tocheck: Point = { x, y };
+    let tocheck: Point = { x: p.x, y: p.y };
 
     return isSamePoint(curPoint, tocheck);
   }
 
   isTopRightCorner(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [, sy, ex] = this.getEnclosingRectangle();
     ex += this._enclosingRectanglePadding;
     sy -= this._enclosingRectanglePadding;
 
     let curPoint: Point = { x: ex, y: sy };
-    let tocheck: Point = { x, y };
+    let tocheck: Point = { x: p.x, y: p.y };
 
     return isSamePoint(curPoint, tocheck);
   }
 
   isBottomLeftCorner(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [sx, , , ey] = this.getEnclosingRectangle();
     sx -= this._enclosingRectanglePadding;
     ey += this._enclosingRectanglePadding;
 
     let curPoint: Point = { x: sx, y: ey };
-    let tocheck: Point = { x, y };
+    let tocheck: Point = { x: p.x, y: p.y };
 
     return isSamePoint(curPoint, tocheck);
   }
 
   isBottomRightCorner(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [, , ex, ey] = this.getEnclosingRectangle();
     ex += this._enclosingRectanglePadding;
     ey += this._enclosingRectanglePadding;
 
     let curPoint: Point = { x: ex, y: ey };
-    let tocheck: Point = { x, y };
+    let tocheck: Point = { x: p.x, y: p.y };
 
     return isSamePoint(curPoint, tocheck);
   }
 
   isTopBoundary(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [sx, sy, ex] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && Math.abs(y - sy) <= 4 / useGrabToolPosition.getState().zoom;
+    return p.x >= sx && p.x <= ex && Math.abs(p.y - sy) <= 4 / useGrabToolPosition.getState().zoom;
   }
 
   isBottomBoundary(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [sx, , ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && Math.abs(y - ey) <= 4 / useGrabToolPosition.getState().zoom;
+    return p.x >= sx && p.x <= ex && Math.abs(p.y - ey) <= 4 / useGrabToolPosition.getState().zoom;
   }
 
   isLeftBoundary(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [sx, sy, , ey] = this.getEnclosingRectangle();
-    return y >= sy && y <= ey && Math.abs(x - sx) <= 4 / useGrabToolPosition.getState().zoom;
+    return p.y >= sy && p.y <= ey && Math.abs(p.x - sx) <= 4 / useGrabToolPosition.getState().zoom;
   }
 
   isRightBoundary(x: number, y: number) {
+    const p = this.#toSelectionSpace(x, y);
     let [, sy, ex, ey] = this.getEnclosingRectangle();
-    return y >= sy && y <= ey && Math.abs(x - ex) <= 4 / useGrabToolPosition.getState().zoom;
+    return p.y >= sy && p.y <= ey && Math.abs(p.x - ex) <= 4 / useGrabToolPosition.getState().zoom;
   }
 
   moveEnclosingRectangle() {}

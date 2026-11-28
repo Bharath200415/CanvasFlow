@@ -79,6 +79,7 @@ const updatePropertyPayload = zod_1.default.object({
     points: zod_1.default.array(zod_1.default.unknown()).optional(),
     text: zod_1.default.string().optional(),
     curState: TextShapeState.optional(),
+    angle: zod_1.default.number().optional(),
 });
 const shapeId = zod_1.default.string();
 const point = zod_1.default.object({ x: zod_1.default.number(), y: zod_1.default.number() });
@@ -108,6 +109,7 @@ const addShapePayload = zod_1.default.object({
         text: zod_1.default.string().optional(),
         curState: TextShapeState.optional(),
         src: zod_1.default.string().optional(),
+        angle: zod_1.default.number().optional(),
     }),
 });
 const shapeUpdateEventId = zod_1.default.string();

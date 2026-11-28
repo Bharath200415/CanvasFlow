@@ -16,6 +16,8 @@ export type ShapeType =
 export abstract class Shape {
   abstract shapeType: ShapeType;
   abstract shapeId: shapeId;
+  abstract angle: number;
+  abstract setAngle(angle: number): void;
 
   // geometry
   abstract draw(ctx: CanvasRenderingContext2D): void;

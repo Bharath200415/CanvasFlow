@@ -17,12 +17,14 @@ import {
   positionTextEditor,
   type globalMouseEvent,
 } from "../../utils/GlobalMouseEvents";
+import { rotatePoint, rotateVector } from "../../utils/Rotation";
 
 type state =
   | "idle"
   | "selecting"
   | "selected"
   | "movingSelection"
+  | "rotatingSelection"
   | "movingRightBoundary"
   | "movingLeftBoundary"
   | "movingTopBoundary"
@@ -131,6 +133,26 @@ export default class SelectionTool implements Tool {
         Math.min(ney - nsy, nex - nsx) < this.curSelection!.shapeResizeThreshold
       )
         return;
+
+      if (
+        this.selectedShapes.length === 1 &&
+        this.selectedShapes[0].angle !== 0
+      ) {
+        const angle = this.selectedShapes[0].angle;
+        const oldCx = (sx + ex) / 2;
+        const oldCy = (sy + ey) / 2;
+        const newCx = (nsx + nex) / 2;
+        const newCy = (nsy + ney) / 2;
+        const dcx = newCx - oldCx;
+        const dcy = newCy - oldCy;
+        const worldDelta = rotateVector(dcx, dcy, angle);
+        const shiftX = worldDelta.x - dcx;
+        const shiftY = worldDelta.y - dcy;
+        nsx += shiftX;
+        nsy += shiftY;
+        nex += shiftX;
+        ney += shiftY;
+      }
 
       this!.selectedShapes.forEach((shape) => {
         let [x1, y1, x2, y2] = shape.getEnclosingRectangle();
@@ -271,9 +293,10 @@ export default class SelectionTool implements Tool {
 
     moveTopLeftCorner: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
-      let nsx = sx + delX;
-      let nsy = sy + delY;
+      let nsx = sx + local.x;
+      let nsy = sy + local.y;
       let nex = ex;
       let ney = ey;
 
@@ -283,7 +306,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -295,10 +318,11 @@ export default class SelectionTool implements Tool {
     },
     moveTopRightCorner: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
       let nsx = sx;
-      let nsy = sy + delY;
-      let nex = ex + delX;
+      let nsy = sy + local.y;
+      let nex = ex + local.x;
       let ney = ey;
 
       if (this.selectedShapes.find((shape) => shape.shapeType == "text"))
@@ -307,7 +331,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -319,11 +343,12 @@ export default class SelectionTool implements Tool {
     },
     moveBottomLeftCorner: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
-      let nsx = sx + delX;
+      let nsx = sx + local.x;
       let nsy = sy;
       let nex = ex;
-      let ney = ey + delY;
+      let ney = ey + local.y;
 
       if (this.selectedShapes.find((shape) => shape.shapeType == "text"))
         this.curSelectionPositionUpdaters.scaleBottomLeftCorner(
@@ -331,7 +356,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -343,11 +368,12 @@ export default class SelectionTool implements Tool {
     },
     moveBottomRightCorner: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
       let nsx = sx;
       let nsy = sy;
-      let nex = ex + delX;
-      let ney = ey + delY;
+      let nex = ex + local.x;
+      let ney = ey + local.y;
 
       if (this.selectedShapes.find((shape) => shape.shapeType == "text"))
         this.curSelectionPositionUpdaters.scaleBottomRightCorner(
@@ -355,7 +381,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -366,11 +392,12 @@ export default class SelectionTool implements Tool {
         );
     },
 
-    moveTopBoundary: (delY: number) => {
+    moveTopBoundary: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
       let nsx = sx;
-      let nsy = sy + delY;
+      let nsy = sy + local.y;
       let nex = ex;
       let ney = ey;
 
@@ -380,7 +407,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -390,10 +417,11 @@ export default class SelectionTool implements Tool {
           ney,
         );
     },
-    moveLeftBoundary: (delX: number) => {
+    moveLeftBoundary: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
-      let nsx = sx + delX;
+      let nsx = sx + local.x;
       let nsy = sy;
       let nex = ex;
       let ney = ey;
@@ -404,7 +432,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delX,
+          local.x,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -414,12 +442,13 @@ export default class SelectionTool implements Tool {
           ney,
         );
     },
-    moveRightBoundary: (delX: number) => {
+    moveRightBoundary: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
       let nsx = sx;
       let nsy = sy;
-      let nex = ex + delX;
+      let nex = ex + local.x;
       let ney = ey;
 
       if (this.selectedShapes.find((shape) => shape.shapeType == "text"))
@@ -428,7 +457,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delX,
+          local.x,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -438,13 +467,14 @@ export default class SelectionTool implements Tool {
           ney,
         );
     },
-    moveBottomBoundary: (delY: number) => {
+    moveBottomBoundary: (delX: number, delY: number) => {
       let [sx, sy, ex, ey] = this.curSelection!.getEnclosingRectangle();
+      const local = this.#toLocalDelta(delX, delY);
 
       let nsx = sx;
       let nsy = sy;
       let nex = ex;
-      let ney = ey + delY;
+      let ney = ey + local.y;
 
       if (this.selectedShapes.find((shape) => shape.shapeType == "text"))
         this.curSelectionPositionUpdaters.scaleBottomRightCorner(
@@ -452,7 +482,7 @@ export default class SelectionTool implements Tool {
           sy,
           ex,
           ey,
-          delY,
+          local.y,
         );
       else
         this.curSelectionPositionUpdaters.updateEnclosingRectangle(
@@ -486,6 +516,25 @@ export default class SelectionTool implements Tool {
       this.curSelectionMovementInfo.lastPoint.y = 0;
     },
   };
+
+  curRotationInfo = {
+    center: { x: 0, y: 0 },
+    lastAngle: 0,
+    reset: () => {
+      this.curRotationInfo.center = { x: 0, y: 0 };
+      this.curRotationInfo.lastAngle = 0;
+    },
+  };
+
+  #toLocalDelta(delX: number, delY: number): Point {
+    if (
+      this.selectedShapes.length === 1 &&
+      this.selectedShapes[0].angle !== 0
+    ) {
+      return rotateVector(delX, delY, -this.selectedShapes[0].angle);
+    }
+    return { x: delX, y: delY };
+  }
 
   // for text editing
   curText: Text | null = null;
@@ -560,6 +609,8 @@ export default class SelectionTool implements Tool {
     this.updateSelectedShapes([]);
 
     this.curState = "idle";
+    this.curSelectionMovementInfo.reset();
+    this.curRotationInfo.reset();
     document.body.style.cursor = "default";
   }
   emit: (tool: ToolType, event: EventType) => void;
@@ -1006,8 +1057,9 @@ export default class SelectionTool implements Tool {
         break;
       case "selected":
         {
-          //
-          if (
+          if (this.curSelection!.isRotationHandle(e.x, e.y)) {
+            document.body.style.cursor = "grab";
+          } else if (
             this.curSelection!.isTopLeftCorner(this.curPoint.x, this.curPoint.y)
           ) {
             document.body.style.cursor = "nwse-resize";
@@ -1091,20 +1143,64 @@ export default class SelectionTool implements Tool {
           this.curSelectionMovementInfo.lastPoint = { ...this.curPoint };
         }
         break;
+      case "rotatingSelection":
+        {
+          const { center, lastAngle } = this.curRotationInfo;
+          const curAngle = Math.atan2(e.y - center.y, e.x - center.x);
+          let delta = curAngle - lastAngle;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          else if (delta < -Math.PI) delta += Math.PI * 2;
+
+          if (Math.abs(delta) > 1e-6) {
+            this.selectedShapes.forEach((shape) => {
+              if (this.selectedShapes.length > 1) {
+                const [sx, sy, ex, ey] = shape.getEnclosingRectangle();
+                const scx = (sx + ex) / 2;
+                const scy = (sy + ey) / 2;
+                const rotatedCenter = rotatePoint(
+                  scx,
+                  scy,
+                  center.x,
+                  center.y,
+                  delta,
+                );
+                const delX = rotatedCenter.x - scx;
+                const delY = rotatedCenter.y - scy;
+                if (Math.abs(delX) > 1e-6 || Math.abs(delY) > 1e-6) {
+                  this.shapeManager.handleShapeUpdateEvent({
+                    _id: crypto.randomUUID(),
+                    eventType: "updateEnclosingRectangle",
+                    shapeId: shape.shapeId,
+                    payload: { toUpdate: "moveFull", delX, delY },
+                  });
+                }
+              }
+              this.#setShapePropertyHelper(shape.shapeId, {
+                angle: shape.angle + delta,
+              });
+            });
+            this.curRotationInfo.lastAngle = curAngle;
+          }
+        }
+        break;
       case "movingTopBoundary":
         {
+          let delx =
+            this.curPoint.x - this.curSelectionMovementInfo.lastPoint.x;
           let dely =
             this.curPoint.y - this.curSelectionMovementInfo.lastPoint.y;
-          this.curSelectionPositionUpdaters.moveTopBoundary(dely);
+          this.curSelectionPositionUpdaters.moveTopBoundary(delx, dely);
 
           this.curSelectionMovementInfo.lastPoint = { ...this.curPoint };
         }
         break;
       case "movingBottomBoundary":
         {
+          let delx =
+            this.curPoint.x - this.curSelectionMovementInfo.lastPoint.x;
           let dely =
             this.curPoint.y - this.curSelectionMovementInfo.lastPoint.y;
-          this.curSelectionPositionUpdaters.moveBottomBoundary(dely);
+          this.curSelectionPositionUpdaters.moveBottomBoundary(delx, dely);
 
           this.curSelectionMovementInfo.lastPoint = { ...this.curPoint };
         }
@@ -1113,7 +1209,9 @@ export default class SelectionTool implements Tool {
         {
           let delx =
             this.curPoint.x - this.curSelectionMovementInfo.lastPoint.x;
-          this.curSelectionPositionUpdaters.moveRightBoundary(delx);
+          let dely =
+            this.curPoint.y - this.curSelectionMovementInfo.lastPoint.y;
+          this.curSelectionPositionUpdaters.moveRightBoundary(delx, dely);
 
           this.curSelectionMovementInfo.lastPoint = { ...this.curPoint };
         }
@@ -1122,7 +1220,9 @@ export default class SelectionTool implements Tool {
         {
           let delx =
             this.curPoint.x - this.curSelectionMovementInfo.lastPoint.x;
-          this.curSelectionPositionUpdaters.moveLeftBoundary(delx);
+          let dely =
+            this.curPoint.y - this.curSelectionMovementInfo.lastPoint.y;
+          this.curSelectionPositionUpdaters.moveLeftBoundary(delx, dely);
 
           this.curSelectionMovementInfo.lastPoint = { ...this.curPoint };
         }
@@ -1223,7 +1323,19 @@ export default class SelectionTool implements Tool {
         break;
       case "selected":
         {
-          if (
+          if (this.curSelection.isRotationHandle(e.x, e.y)) {
+            const [sx, sy, ex, ey] = this.curSelection.getEnclosingRectangle();
+            this.curRotationInfo.center = {
+              x: (sx + ex) / 2,
+              y: (sy + ey) / 2,
+            };
+            this.curRotationInfo.lastAngle = Math.atan2(
+              e.y - this.curRotationInfo.center.y,
+              e.x - this.curRotationInfo.center.x,
+            );
+            this.curState = "rotatingSelection";
+            document.body.style.cursor = "grabbing";
+          } else if (
             this.curSelection.isTopLeftCorner(this.curPoint.x, this.curPoint.y)
           ) {
             this.curState = "movingTopLeftCorner";
@@ -1506,10 +1618,14 @@ export default class SelectionTool implements Tool {
               this.currentInputElement.value = this.curText.text;
 
               this.currentInputElement.style.position = "absolute";
+              const textRect = this.curText.getEnclosingRectangle();
               positionTextEditor(
                 this.currentInputElement,
-                this.curText.getEnclosingRectangle()[0],
-                this.curText.getEnclosingRectangle()[1],
+                textRect[0],
+                textRect[1],
+                this.curText.angle,
+                (textRect[2] - textRect[0]) / 2,
+                (textRect[3] - textRect[1]) / 2,
               );
 
               this.currentInputElement.style.color = getStrokeColorString(
@@ -1591,6 +1707,18 @@ export default class SelectionTool implements Tool {
             this.curSelectionMovementInfo.reset();
             this.curtextEditingInitiliazeInfo.reset();
           }
+        }
+        break;
+      case "rotatingSelection":
+        {
+          this.curState = "selected";
+          this.curRotationInfo.reset();
+          document.body.style.cursor = this.curSelection.isRotationHandle(
+            e.x,
+            e.y,
+          )
+            ? "grab"
+            : "default";
         }
         break;
       case "movingBottomBoundary":

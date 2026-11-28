@@ -128,7 +128,6 @@ export default function Home() {
     zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1);
   };
 
-  //
   const currentTheme = useTheme((state) => state.currentTheme);
   const setCurrentTheme = useTheme((state) => state.setCurrentTheme);
 

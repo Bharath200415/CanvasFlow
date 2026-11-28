@@ -18,6 +18,11 @@ import {
   getStrokeColorString,
 } from "../../utils/Theme";
 import type { shapeUpdateEvent } from "../../types/shapeUpdateEvents";
+import {
+  applyRotationToCtx,
+  getRotatedAABB,
+  isPointInRotatedRect,
+} from "../../utils/Rotation";
 
 export class Line implements Shape {
   readonly shapeId: shapeId;
@@ -32,6 +37,15 @@ export class Line implements Shape {
   private _fillStyle: fillStyle;
 
   private _points: Point[];
+  private _angle: number = 0;
+
+  get angle() {
+    return this._angle;
+  }
+
+  setAngle(angle: number) {
+    this._angle = angle;
+  }
 
   get backgroundColor() {
     return this._backgroundColor;
@@ -106,6 +120,7 @@ export class Line implements Shape {
     line.setStrokeColor(this._strokeColor);
     line.setStrokeWidth(this._strokeWidth);
     line.setStrokeStyle(this._strokeStyle);
+    line.setAngle(this._angle);
     return line;
   }
 
@@ -143,6 +158,7 @@ export class Line implements Shape {
 
     ctx.save();
     ctx.transform(1, 0, 0, 1, offsetX, offsetY);
+    applyRotationToCtx(ctx, this.getEnclosingRectangle(), this._angle);
 
     {
       ctx.globalAlpha = this._opacity / 100;
@@ -293,12 +309,14 @@ export class Line implements Shape {
   }
 
   containsPoint(x: number, y: number) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
-    return x >= sx && x <= ex && y >= sy && y <= ey;
+    return isPointInRotatedRect(x, y, this.getEnclosingRectangle(), this._angle);
   }
 
   liesInside(point1: Point, point2: Point) {
-    let [sx, sy, ex, ey] = this.getEnclosingRectangle();
+    let [sx, sy, ex, ey] = getRotatedAABB(
+      this.getEnclosingRectangle(),
+      this._angle,
+    );
     let minx = Math.min(point1.x, point2.x);
     let miny = Math.min(point1.y, point2.y);
     let maxx = Math.max(point1.x, point2.x);
@@ -316,6 +334,7 @@ export class Line implements Shape {
     backgroundColor: this.setBackgroundColor.bind(this),
     edgeRadius: this.setEdgeRadius.bind(this),
     fillStyle: this.setFillStyle.bind(this),
+    angle: this.setAngle.bind(this),
   };
 
   applyUpdateEvent(shapeUpdateEvent: shapeUpdateEvent) {
@@ -374,6 +393,7 @@ export class Line implements Shape {
       edgeRadius: this.edgeRadius,
 
       opacity: this.opacity,
+      angle: this._angle,
     };
   }
 
@@ -392,6 +412,7 @@ export class Line implements Shape {
       edgeRadius,
 
       opacity,
+      angle,
     } = (serializedShape);
 
     let newShape = new Line(points, shapeId);
@@ -403,6 +424,7 @@ export class Line implements Shape {
     newShape._backgroundColor = backgroundColor;
     newShape._fillStyle = fillStyle;
     newShape._edgeRadius = edgeRadius;
+    newShape._angle = angle ?? 0;
 
     return newShape;
   }

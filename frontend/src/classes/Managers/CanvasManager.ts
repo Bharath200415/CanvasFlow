@@ -177,6 +177,7 @@ export default class CanvasManager {
     }, 5000);
     this.setInvervals.push(id);
   }
+  
   private removeEventListeners() {
     document.removeEventListener("pointerdown", this.handleMouseDown);
     document.removeEventListener("pointerup", this.handleMouseup);

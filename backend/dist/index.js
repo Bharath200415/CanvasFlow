@@ -70,10 +70,6 @@ wss.on("connection", (ws, req) => {
                     payload: { message: "invalidRequest" },
                 }));
             }
-            // wrong format
-        }
-        else {
-            // wrong format
         }
     });
     //close is handled by room itself who owns it , if no room we dont give af anyways

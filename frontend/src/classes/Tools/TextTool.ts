@@ -354,10 +354,14 @@ export default class TextTool implements Tool {
 
       this.currentInputElement.style.position = "absolute";
 
+      const textRect = this.curText.getEnclosingRectangle();
       positionTextEditor(
         this.currentInputElement,
-        this.curText.getEnclosingRectangle()[0],
-        this.curText.getEnclosingRectangle()[1],
+        textRect[0],
+        textRect[1],
+        this.curText.angle,
+        (textRect[2] - textRect[0]) / 2,
+        (textRect[3] - textRect[1]) / 2,
       );
 
       this.currentInputElement.style.color = getStrokeColorString(
